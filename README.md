@@ -8,6 +8,17 @@ Soil sensors (EC/TDS, temperature, soil moisture) for Arduino UNO
 - https://akizukidenshi.com/catalog/g/g107047/
 - https://amzn.asia/d/06FOONtP
 
+## Remote sensing (ESP32)
+
+`src/remote-sense` reads the existing temperature/TDS sensors and two analog soil-moisture sensors:
+
+- DFRobot SEN0114 (秋月電子 107047), resistive: analog output on GPIO35
+- DFRobot SEN0193 (秋月電子 113550), capacitive: analog output on GPIO34
+
+Power both moisture sensors from the ESP32 3.3 V pin and connect their grounds to ESP32 GND. Do not power the SEN0114 from 5 V when its output is connected directly to an ESP32 ADC input; its output can reach 4.2 V at 5 V supply. The dashboard shows an approximate relative moisture percentage and the raw 12-bit ADC reading for each sensor. The initial calibration endpoints are starting estimates, not universal soil-moisture measurements. For best results, read the raw ADC values in the soil conditions you want to call 0% and 100%, then update the corresponding `*_CALIBRATION` values in `src/remote-sense/remote-sense.ino`. The percentage is a relative index, not volumetric water content.
+
+The SEN0114 is resistive and its exposed electrodes can corrode during continuous use. Consider powering it only while taking measurements if it will remain in soil for a long time.
+
 ## references
 
 - https://araisun.com/Arduino-thermistor/
