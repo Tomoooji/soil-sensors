@@ -2,76 +2,106 @@
 
 const char SCRIPT_HTML[] PROGMEM = R"rawliteral(
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ja">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Remote Sensor</title>
+    <title>Soil sensors</title>
     <style>
         body {
             display: flex;
+            flex-wrap: wrap;
             justify-content: center;
             align-items: center;
-            height: 100vh;
+            min-height: 100vh;
             margin: 0;
+            padding: 16px;
+            box-sizing: border-box;
             background-color: #f0f0f0;
             font-family: Arial, sans-serif;
         }
         .panel {
-            margin: 20px;
+            min-width: 220px;
+            margin: 10px;
             padding: 20px;
             border-radius: 10px;
             background-color: #ffffff;
             box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
             text-align: center;
         }
+        h1 { font-size: 1.35rem; }
+        .raw { color: #555; }
+        #connectionStatus { width: 100%; text-align: center; }
     </style>
 </head>
 <body>
-    <div class="panel" id="temperaturePanel">
-        <h1>Temperature: <span id="temperatureValue">--</span> °C</h1>
+    <div class="panel">
+        <h1>温度: <span id="temperatureValue">--</span> °C</h1>
     </div>
-    <div class="panel" id="moisturePanel">
-        <h1>Moisture: <span id="moistureValue">--</span> %</h1>
+    <div class="panel">
+        <h1>土壌水分 (SEN0114): <span id="resistiveValue">--</span> %</h1>
+        <p class="raw">ADC: <span id="resistiveRaw">--</span></p>
     </div>
-    <div class="panel" id="ecPanel">
-        <h1>EC: <span id="ecValue">--</span> mS/cm</h1>
+    <div class="panel">
+        <h1>土壌水分 (SEN0193): <span id="capacitiveValue">--</span> %</h1>
+        <p class="raw">ADC: <span id="capacitiveRaw">--</span></p>
     </div>
-    <!-- 多分あとで使うかもしれないので -->
-    <button class="button" id="Button">Button</button>
+    <div class="panel">
+        <h1>EC (参考値): <span id="ecValue">--</span> mS/cm</h1>
+    </div>
+    <p id="connectionStatus">接続中...</p>
+    <!-- 将来の操作用にボタンを残す -->
+    <button id="button">Button</button>
     <script>
     const temperatureValue = document.getElementById('temperatureValue');
-    const moistureValue = document.getElementById('moistureValue');
+    const resistiveValue = document.getElementById('resistiveValue');
+    const resistiveRaw = document.getElementById('resistiveRaw');
+    const capacitiveValue = document.getElementById('capacitiveValue');
+    const capacitiveRaw = document.getElementById('capacitiveRaw');
     const ecValue = document.getElementById('ecValue');
+    const connectionStatus = document.getElementById('connectionStatus');
+    const button = document.getElementById('button');
+    let ws;
 
-    const ws = new WebSocket('ws://' + window.location.hostname + ':81/');
-    ws.onmessage = function(event) {
-        const data = JSON.parse(event.data);
-        temperatureValue.textContent = data.temperature;
-        moistureValue.textContent = data.moisture;
-        ecValue.textContent = data.ec;
-        console.log('Received data:', data);
-    };
+    function displayNumber(value) {
+        return value === null || !Number.isFinite(Number(value)) || Number(value) < 0
+            ? '--'
+            : value;
+    }
 
-    ws.onopen = function() {
-        console.log('WebSocket connection established');
-    };
+    function connect() {
+        const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        ws = new WebSocket(`${protocol}//${window.location.host}/ws`);
+        ws.onopen = () => {
+            connectionStatus.textContent = '接続しました';
+        };
+        ws.onmessage = (event) => {
+            try {
+                const data = JSON.parse(event.data);
+                temperatureValue.textContent = displayNumber(data.temperature);
+                ecValue.textContent = displayNumber(data.ec);
+                resistiveValue.textContent = displayNumber(data.resistiveMoisture.percent);
+                resistiveRaw.textContent = displayNumber(data.resistiveMoisture.raw);
+                capacitiveValue.textContent = displayNumber(data.capacitiveMoisture.percent);
+                capacitiveRaw.textContent = displayNumber(data.capacitiveMoisture.raw);
+            } catch (error) {
+                console.error('Invalid sensor message:', error);
+            }
+        };
+        ws.onclose = () => {
+            connectionStatus.textContent = '切断されました。再接続します...';
+            window.setTimeout(connect, 2000);
+        };
+        ws.onerror = (error) => {
+            console.error('WebSocket error:', error);
+            ws.close();
+        };
+    }
 
-    ws.onclose = function() {
-        console.log('WebSocket connection closed');
-    };
-
-    ws.onerror = function(error) {
-        console.error('WebSocket error:', error);
-    };
-
-    const button = document.getElementById('Button');
+    connect();
     button.addEventListener('click', () => {
-        if (ws.readyState === WebSocket.OPEN) {
+        if (ws && ws.readyState === WebSocket.OPEN) {
             ws.send(JSON.stringify({ action: 'buttonPressed' }));
-            console.log('Button pressed, message sent to server');
-        } else {
-            console.error('WebSocket is not open. Ready state:', ws.readyState);
         }
     });
     </script>
