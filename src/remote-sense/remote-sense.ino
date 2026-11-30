@@ -97,7 +97,8 @@ float calc_tds(int adcValue, float temperature) {
 }
 
 String jsonNumber(float value, uint8_t decimals) {
-  return isfinite(value) ? String(value, decimals) : String("null");
+  return isfinite(value) ? String(static_cast<double>(value), decimals)
+                         : String("null");
 }
 
 void setup() {
